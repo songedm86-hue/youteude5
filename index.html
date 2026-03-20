@@ -1,0 +1,204 @@
+npx create-react-app ai-video-app
+cd ai-video-app
+npm install axios
+npm install -D tailwindcss postcss autoprefixer
+npx tailwindcss init -p
+content: ["./src/**/*.{js,jsx,ts,tsx}"],
+theme: {
+  extend: {
+    colors: {
+      neon: "#00f5ff",
+      dark: "#0f172a"
+    }
+  },
+}
+import { useState, useEffect } from "react";
+import axios from "axios";
+
+export default function App() {
+  const [prompt, setPrompt] = useState("");
+  const [videoUrl, setVideoUrl] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [history, setHistory] = useState([]);
+  const [duration, setDuration] = useState(5);
+  const [quality, setQuality] = useState("720p");
+
+  const generateVideo = async () => {
+    if (!prompt) return;
+    setLoading(true);
+
+    try {
+      const res = await axios.post("http://localhost:5000/generate", {
+        prompt,
+        duration,
+        quality,
+      });
+
+      setVideoUrl(res.data.videoUrl);
+      fetchHistory();
+    } catch (err) {
+      console.error(err);
+    }
+
+    setLoading(false);
+  };
+
+  const fetchHistory = async () => {
+    const res = await axios.get("http://localhost:5000/history");
+    setHistory(res.data);
+  };
+
+  useEffect(() => {
+    fetchHistory();
+  }, []);
+
+  return (
+    <div className="bg-dark text-white min-h-screen flex">
+      
+      {/* Sidebar */}
+      <div className="w-1/4 p-4 border-r border-gray-800">
+        <h2 className="text-xl mb-4 text-neon">History</h2>
+        {history.map((item, i) => (
+          <video key={i} src={item.videoUrl} controls className="mb-3 rounded"/>
+        ))}
+      </div>
+
+      {/* Main */}
+      <div className="flex-1 p-6">
+        <h1 className="text-3xl font-bold mb-6 text-neon">
+          AI Video Generator
+        </h1>
+
+        {/* Prompt */}
+        <textarea
+          className="w-full p-4 bg-gray-900 rounded mb-4"
+          placeholder="A lion walking in space, cinematic..."
+          value={prompt}
+          onChange={(e) => setPrompt(e.target.value)}
+        />
+
+        {/* Settings */}
+        <div className="flex gap-4 mb-4">
+          <select
+            value={duration}
+            onChange={(e) => setDuration(e.target.value)}
+            className="bg-gray-900 p-2 rounded"
+          >
+            <option value={5}>5s</option>
+            <option value={10}>10s</option>
+            <option value={20}>20s</option>
+          </select>
+
+          <select
+            value={quality}
+            onChange={(e) => setQuality(e.target.value)}
+            className="bg-gray-900 p-2 rounded"
+          >
+            <option>720p</option>
+            <option>1080p</option>
+          </select>
+        </div>
+
+        {/* Button */}
+        <button
+          onClick={generateVideo}
+          className="bg-neon text-black px-6 py-3 rounded font-bold"
+        >
+          Generate Video
+        </button>
+
+        {/* Loader */}
+        {loading && (
+          <div className="mt-6 animate-pulse text-neon">
+            Generating video...
+          </div>
+        )}
+
+        {/* Video Output */}
+        {videoUrl && (
+          <div className="mt-6">
+            <video src={videoUrl} controls className="rounded-lg" />
+            <a
+              href={videoUrl}
+              download
+              className="block mt-2 text-neon"
+            >
+              Download Video
+            </a>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+mkdir backend
+cd backend
+npm init -y
+npm install express cors axios mongoose dotenv
+require("dotenv").config();
+const express = require("express");
+const axios = require("axios");
+const mongoose = require("mongoose");
+const cors = require("cors");
+
+const app = express();
+app.use(cors());
+app.use(express.json());
+
+mongoose.connect(process.env.MONGO_URI);
+
+const VideoSchema = new mongoose.Schema({
+  prompt: String,
+  videoUrl: String,
+  createdAt: { type: Date, default: Date.now }
+});
+
+const Video = mongoose.model("Video", VideoSchema);
+app.post("/generate", async (req, res) => {
+  const { prompt, duration, quality } = req.body;
+
+  try {
+    const response = await axios.post(
+      "https://api.replicate.com/v1/predictions",
+      {
+        version: "video-model-id", // replace with real model
+        input: {
+          prompt,
+          duration,
+          quality,
+        },
+      },
+      {
+        headers: {
+          Authorization: `Token ${process.env.REPLICATE_API_KEY}`,
+        },
+      }
+    );
+
+    // Poll for completion (simplified)
+    const videoUrl = response.data.output?.[0];
+
+    const newVideo = await Video.create({
+      prompt,
+      videoUrl,
+    });
+
+    res.json({ videoUrl });
+
+  } catch (err) {
+    console.error(err);
+    res.status(500).send("Error generating video");
+  }
+});
+app.get("/history", async (req, res) => {
+  const videos = await Video.find().sort({ createdAt: -1 });
+  res.json(videos);
+});
+app.listen(5000, () => console.log("Server running on 5000"));
+text-shadow: 0 0 10px #00f5ff;
+transition: all 0.3s ease;
+const suggestions = [
+  "Cyberpunk city at night",
+  "Astronaut riding a horse",
+  "Dragon flying over mountains"
+];
